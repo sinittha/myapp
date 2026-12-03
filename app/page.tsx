@@ -1,6 +1,9 @@
 "use client";
 
-import { supabase } from "./lib/supabase";
+import { useEffect, useMemo, useState } from "react";
+import { createClient } from "@/utils/supabase/client";
+
+const supabase = createClient();
 
 type Category =
   | "ทั้งหมด"
@@ -29,10 +32,27 @@ type CartItem = {
 };
 
 type User = {
-  name: string;
-  email: string;
-  password: string;
+  id: number;
+  username: string;
   member: boolean;
+};
+
+type OrderItem = Product & { quantity: number };
+
+type Order = {
+  id: string;
+  date: string;
+  items: OrderItem[];
+  total: number;
+  customerName: string;
+  phone: string;
+  address: string;
+  status: string;
+};
+
+type DbUser = {
+  id: number;
+  username: string;
 };
 
 const categories: Category[] = [
@@ -52,7 +72,7 @@ const products: Product[] = [
     category: "โน้ตบุ๊ก",
     price: 32900,
     memberPrice: 29900,
-    image: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=800",
+    image: "https://images.unsplash.com/photo-*************-80ce9b88a853?w=800",
     description: "โน้ตบุ๊กประสิทธิภาพสูง เหมาะสำหรับทำงานและความบันเทิง",
     specs: ["CPU Intel Core i7", "RAM 16GB", "SSD 512GB", "จอ 15.6 นิ้ว"],
     tag: "ขายดี",
@@ -63,7 +83,7 @@ const products: Product[] = [
     category: "โน้ตบุ๊ก",
     price: 45900,
     memberPrice: 42900,
-    image: "https://images.unsplash.com/photo-1603302576837-37561b2e2302?w=800",
+    image: "https://images.unsplash.com/photo-*************-37561b2e2302?w=800",
     description: "โน้ตบุ๊กเกมมิ่งสำหรับเล่นเกมและงานกราฟิก",
     specs: ["CPU Intel Core i7", "RAM 16GB", "RTX Graphics", "จอ 16 นิ้ว"],
     tag: "Gaming",
@@ -74,7 +94,7 @@ const products: Product[] = [
     category: "โน้ตบุ๊ก",
     price: 25900,
     memberPrice: 23900,
-    image: "https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=800",
+    image: "https://images.unsplash.com/photo-*************-7efd1f1555ed?w=800",
     description: "โน้ตบุ๊กบางเบาสำหรับพกพาไปทำงาน",
     specs: ["CPU Intel Core i5", "RAM 8GB", "SSD 512GB", "จอ 14 นิ้ว"],
   },
@@ -84,7 +104,7 @@ const products: Product[] = [
     category: "โน้ตบุ๊ก",
     price: 38900,
     memberPrice: 35900,
-    image: "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=800",
+    image: "https://images.unsplash.com/photo-*************-8f785ba67e45?w=800",
     description: "เหมาะสำหรับงานออกแบบ ตัดต่อ และสร้างสรรค์ผลงาน",
     specs: ["CPU AMD Ryzen 7", "RAM 16GB", "SSD 1TB", "จอ 16 นิ้ว"],
   },
@@ -94,7 +114,7 @@ const products: Product[] = [
     category: "โน้ตบุ๊ก",
     price: 18900,
     memberPrice: 16900,
-    image: "https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=800&sat=-30",
+    image: "https://images.unsplash.com/photo-*************-7efd1f1555ed?w=800&sat=-30",
     description: "โน้ตบุ๊กสำหรับเรียนและทำงานทั่วไป",
     specs: ["CPU Intel Core i3", "RAM 8GB", "SSD 256GB", "จอ 15.6 นิ้ว"],
   },
@@ -104,7 +124,7 @@ const products: Product[] = [
     category: "คอมพิวเตอร์",
     price: 42900,
     memberPrice: 39900,
-    image: "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=800",
+    image: "https://images.unsplash.com/photo-*************-e229f172b9d7?w=800",
     description: "คอมพิวเตอร์ตั้งโต๊ะสำหรับเกมเมอร์",
     specs: ["CPU Ryzen 7", "RAM 32GB", "RTX Graphics", "SSD 1TB"],
     tag: "ขายดี",
@@ -115,7 +135,7 @@ const products: Product[] = [
     category: "คอมพิวเตอร์",
     price: 35900,
     memberPrice: 32900,
-    image: "https://images.unsplash.com/photo-1593640408182-31c70c8268f5?w=800",
+    image: "https://images.unsplash.com/photo-*************-31c70c8268f5?w=800",
     description: "คอมพิวเตอร์ดีไซน์ RGB พร้อมใช้งาน",
     specs: ["CPU Core i5", "RAM 16GB", "SSD 1TB", "RGB Case"],
   },
@@ -125,7 +145,7 @@ const products: Product[] = [
     category: "คอมพิวเตอร์",
     price: 52900,
     memberPrice: 49900,
-    image: "https://images.unsplash.com/photo-1587831990711-23ca6441447b?w=800",
+    image: "https://images.unsplash.com/photo-*************-23ca6441447b?w=800",
     description: "คอมพิวเตอร์สำหรับงานประมวลผลและงานระดับมืออาชีพ",
     specs: ["CPU Core i9", "RAM 32GB", "SSD 2TB", "Professional GPU"],
   },
@@ -135,7 +155,7 @@ const products: Product[] = [
     category: "คอมพิวเตอร์",
     price: 15900,
     memberPrice: 14500,
-    image: "https://images.unsplash.com/photo-1591488320449-011701bb6704?w=800",
+    image: "https://images.unsplash.com/photo-*************-011701bb6704?w=800",
     description: "คอมพิวเตอร์ขนาดเล็ก ประหยัดพื้นที่",
     specs: ["CPU Core i5", "RAM 16GB", "SSD 512GB", "Mini Case"],
   },
@@ -145,7 +165,7 @@ const products: Product[] = [
     category: "คอมพิวเตอร์",
     price: 64900,
     memberPrice: 61900,
-    image: "https://images.unsplash.com/photo-1624705002806-5d72df19c3ad?w=800",
+    image: "https://images.unsplash.com/photo-*************-5d72df19c3ad?w=800",
     description: "คอมพิวเตอร์สเปกระดับสูงสำหรับงานหนัก",
     specs: ["CPU Ryzen 9", "RAM 64GB", "RTX Graphics", "SSD 2TB"],
     tag: "Premium",
@@ -156,7 +176,7 @@ const products: Product[] = [
     category: "จอคอม",
     price: 8990,
     memberPrice: 7990,
-    image: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=800",
+    image: "https://images.unsplash.com/photo-*************-c4a3942d3acf?w=800",
     description: "จอมอนิเตอร์ขนาด 27 นิ้ว ภาพคมชัด",
     specs: ["27 นิ้ว", "IPS", "2K Resolution", "75Hz"],
   },
@@ -166,7 +186,7 @@ const products: Product[] = [
     category: "จอคอม",
     price: 14900,
     memberPrice: 13500,
-    image: "https://images.unsplash.com/photo-1616763355548-1b606f439f86?w=800",
+    image: "https://images.unsplash.com/photo-*************-1b606f439f86?w=800",
     description: "จอโค้งสำหรับการเล่นเกมและความบันเทิง",
     specs: ["32 นิ้ว", "Curved", "QHD", "165Hz"],
     tag: "Gaming",
@@ -177,7 +197,7 @@ const products: Product[] = [
     category: "จอคอม",
     price: 18900,
     memberPrice: 17500,
-    image: "https://images.unsplash.com/photo-1593640408182-31c70c8268f5?w=800&blur=1",
+    image: "https://images.unsplash.com/photo-*************-31c70c8268f5?w=800&blur=1",
     description: "จอกว้างพิเศษสำหรับทำงานหลายหน้าต่าง",
     specs: ["34 นิ้ว", "UltraWide", "UWQHD", "144Hz"],
   },
@@ -197,7 +217,7 @@ const products: Product[] = [
     category: "จอคอม",
     price: 21900,
     memberPrice: 19900,
-    image: "https://images.unsplash.com/photo-1585792180666-f7347c490ee2?w=800",
+    image: "https://images.unsplash.com/photo-*************-f7347c490ee2?w=800",
     description: "จอความละเอียดสูงสำหรับงานภาพ",
     specs: ["27 นิ้ว", "4K UHD", "IPS", "Color Accurate"],
   },
@@ -207,7 +227,7 @@ const products: Product[] = [
     category: "คีย์บอร์ด",
     price: 2590,
     memberPrice: 2290,
-    image: "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=800",
+    image: "https://images.unsplash.com/photo-*************-dc798b83add3?w=800",
     description: "คีย์บอร์ด Mechanical ขนาดกะทัดรัด",
     specs: ["87 Keys", "Mechanical Switch", "RGB", "USB-C"],
   },
@@ -217,7 +237,7 @@ const products: Product[] = [
     category: "คีย์บอร์ด",
     price: 3290,
     memberPrice: 2990,
-    image: "https://images.unsplash.com/photo-1595225476474-87563907a212?w=800",
+    image: "https://images.unsplash.com/photo-*************-87563907a212?w=800",
     description: "คีย์บอร์ดเกมมิ่งพร้อมไฟ RGB",
     specs: ["Full Size", "Mechanical", "RGB", "Anti-Ghosting"],
   },
@@ -227,7 +247,7 @@ const products: Product[] = [
     category: "คีย์บอร์ด",
     price: 1890,
     memberPrice: 1690,
-    image: "https://images.unsplash.com/photo-1595044426077-d36d9236d54a?w=800",
+    image: "https://images.unsplash.com/photo-*************-d36d9236d54a?w=800",
     description: "คีย์บอร์ดขนาดเล็ก ดีไซน์เรียบหรู",
     specs: ["68 Keys", "Wireless", "Bluetooth", "Rechargeable"],
   },
@@ -247,7 +267,7 @@ const products: Product[] = [
     category: "คีย์บอร์ด",
     price: 2890,
     memberPrice: 2590,
-    image: "https://images.unsplash.com/photo-1618384887929-16ec33fab9ef?w=800",
+    image: "https://images.unsplash.com/photo-*************-16ec33fab9ef?w=800",
     description: "คีย์บอร์ดสำหรับผู้ใช้งานที่ต้องการความแม่นยำ",
     specs: ["TKL Layout", "Hot-Swap", "RGB", "USB-C"],
   },
@@ -257,7 +277,7 @@ const products: Product[] = [
     category: "หูฟัง",
     price: 3990,
     memberPrice: 3590,
-    image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800",
+    image: "https://images.unsplash.com/photo-*************-5e560c06d30e?w=800",
     description: "หูฟังครอบหูสำหรับฟังเพลงและทำงาน",
     specs: ["Over-Ear", "Wireless", "Noise Isolation", "Bluetooth"],
   },
@@ -267,7 +287,7 @@ const products: Product[] = [
     category: "หูฟัง",
     price: 2590,
     memberPrice: 2290,
-    image: "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=800",
+    image: "https://images.unsplash.com/photo-*************-6bf12165a8df?w=800",
     description: "หูฟังเกมมิ่งพร้อมไมโครโฟน",
     specs: ["7.1 Surround", "Microphone", "RGB", "USB"],
   },
@@ -277,7 +297,7 @@ const products: Product[] = [
     category: "หูฟัง",
     price: 2190,
     memberPrice: 1990,
-    image: "https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=800",
+    image: "https://images.unsplash.com/photo-*************-b5b6c2c55bf1?w=800",
     description: "หูฟังไร้สายขนาดเล็ก พกพาสะดวก",
     specs: ["True Wireless", "Bluetooth 5.3", "Charging Case", "Mic"],
   },
@@ -287,7 +307,7 @@ const products: Product[] = [
     category: "หูฟัง",
     price: 1790,
     memberPrice: 1590,
-    image: "https://images.unsplash.com/photo-1484704849700-f032a568e944?w=800",
+    image: "https://images.unsplash.com/photo-*************-f032a568e944?w=800",
     description: "หูฟังเสียงเบสแน่นสำหรับความบันเทิง",
     specs: ["Over-Ear", "Deep Bass", "Wired", "Foldable"],
   },
@@ -308,7 +328,7 @@ const products: Product[] = [
     category: "เมาส์",
     price: 1290,
     memberPrice: 1090,
-    image: "https://images.unsplash.com/photo-1527814050087-3793815479db?w=800",
+    image: "https://images.unsplash.com/photo-*************-3793815479db?w=800",
     description: "เมาส์ไร้สายสำหรับทำงานทั่วไป",
     specs: ["Wireless", "1600 DPI", "USB Receiver", "Ergonomic"],
   },
@@ -318,7 +338,7 @@ const products: Product[] = [
     category: "เมาส์",
     price: 1890,
     memberPrice: 1690,
-    image: "https://images.unsplash.com/photo-1615663245857-ac93bb7c39e7?w=800",
+    image: "https://images.unsplash.com/photo-*************-ac93bb7c39e7?w=800",
     description: "เมาส์เกมมิ่งปรับ DPI ได้",
     specs: ["12000 DPI", "RGB", "Wired", "Programmable"],
     tag: "Gaming",
@@ -329,7 +349,7 @@ const products: Product[] = [
     category: "เมาส์",
     price: 2290,
     memberPrice: 2090,
-    image: "https://images.unsplash.com/photo-1613141411244-0e4ac259d217?w=800",
+    image: "https://images.unsplash.com/photo-*************-0e4ac259d217?w=800",
     description: "เมาส์น้ำหนักเบาสำหรับเกมเมอร์",
     specs: ["Lightweight", "16000 DPI", "USB-C", "RGB"],
   },
@@ -339,7 +359,7 @@ const products: Product[] = [
     category: "เมาส์",
     price: 490,
     memberPrice: 420,
-    image: "https://images.unsplash.com/photo-1586349906319-48d20e9d17c2?w=800",
+    image: "https://images.unsplash.com/photo-*************-48d20e9d17c2?w=800",
     description: "เมาส์สำหรับใช้งานในสำนักงาน",
     specs: ["Optical", "1200 DPI", "USB", "3 Buttons"],
   },
@@ -349,7 +369,7 @@ const products: Product[] = [
     category: "เมาส์",
     price: 2990,
     memberPrice: 2690,
-    image: "https://images.unsplash.com/photo-1625750331870-624de6fd3452?w=800",
+    image: "https://images.unsplash.com/photo-*************-624de6fd3452?w=800",
     description: "เมาส์ไร้สายสำหรับงานและเกม",
     specs: ["Wireless", "26000 DPI", "Rechargeable", "Multi-Device"],
   },
@@ -359,7 +379,7 @@ const products: Product[] = [
     category: "เมาส์",
     price: 1590,
     memberPrice: 1390,
-    image: "https://images.unsplash.com/photo-1605773527852-c546a8584ea3?w=800",
+    image: "https://images.unsplash.com/photo-*************-c546a8584ea3?w=800",
     description: "เมาส์ออกแบบตามหลักสรีรศาสตร์",
     specs: ["Ergonomic", "Wireless", "Adjustable DPI", "USB-C"],
   },
@@ -392,14 +412,14 @@ export default function Home() {
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [favorites, setFavorites] = useState<number[]>([]);
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
 
-  const [users, setUsers] = useState<User[]>([]);
+  
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authLoading, setAuthLoading] = useState(false);
 
-  const [formName, setFormName] = useState("");
-  const [formEmail, setFormEmail] = useState("");
+  const [formUsername, setFormUsername] = useState("");
   const [formPassword, setFormPassword] = useState("");
   const [message, setMessage] = useState("");
 
@@ -407,25 +427,27 @@ export default function Home() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
 
-  const [profileName, setProfileName] = useState("");
-
   useEffect(() => {
     const savedCart = localStorage.getItem("pcshop-cart");
     const savedFavorites = localStorage.getItem("pcshop-favorites");
     const savedOrders = localStorage.getItem("pcshop-orders");
-    const savedUsers = localStorage.getItem("pcshop-users");
     const savedCurrentUser = localStorage.getItem("pcshop-current-user");
     const hasOpened = localStorage.getItem("pcshop-opened");
 
-    if (savedCart) setCart(JSON.parse(savedCart));
-    if (savedFavorites) setFavorites(JSON.parse(savedFavorites));
-    if (savedOrders) setOrders(JSON.parse(savedOrders));
-    if (savedUsers) setUsers(JSON.parse(savedUsers));
-    if (savedCurrentUser) {
-      const user = JSON.parse(savedCurrentUser);
-      setCurrentUser(user);
-      setProfileName(user.name);
+    try {
+      if (savedCart) setCart(JSON.parse(savedCart));
+      if (savedFavorites) setFavorites(JSON.parse(savedFavorites));
+      if (savedOrders) setOrders(JSON.parse(savedOrders));
+      if (savedCurrentUser) {
+        const user = JSON.parse(savedCurrentUser);
+        if (user && typeof user.username === "string") {
+          setCurrentUser(user);
+        }
+      }
+    } catch {
+      // ข้อมูลใน localStorage เสีย ข้ามไป
     }
+
     if (hasOpened === "yes") setOpened(true);
   }, []);
 
@@ -442,10 +464,6 @@ export default function Home() {
   }, [orders]);
 
   useEffect(() => {
-    localStorage.setItem("pcshop-users", JSON.stringify(users));
-  }, [users]);
-
-  useEffect(() => {
     if (currentUser) {
       localStorage.setItem("pcshop-current-user", JSON.stringify(currentUser));
     } else {
@@ -459,6 +477,8 @@ export default function Home() {
     isMember ? product.memberPrice : product.price;
 
   const filteredProducts = useMemo(() => {
+    const priceOf = (p: Product) => (isMember ? p.memberPrice : p.price);
+
     let result = products.filter((product) => {
       const matchCategory =
         selectedCategory === "ทั้งหมด" ||
@@ -472,13 +492,9 @@ export default function Home() {
     });
 
     if (sort === "low") {
-      result = [...result].sort(
-        (a, b) => getPrice(a) - getPrice(b)
-      );
+      result = [...result].sort((a, b) => priceOf(a) - priceOf(b));
     } else if (sort === "high") {
-      result = [...result].sort(
-        (a, b) => getPrice(b) - getPrice(a)
-      );
+      result = [...result].sort((a, b) => priceOf(b) - priceOf(a));
     }
 
     return result;
@@ -486,17 +502,20 @@ export default function Home() {
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  const cartDetails = cart
-    .map((item) => {
-      const product = products.find((p) => p.id === item.productId);
-      return product ? { ...product, quantity: item.quantity } : null;
-    })
-    .filter(Boolean) as (Product & { quantity: number })[];
+  const cartDetails: OrderItem[] = cart.flatMap((item) => {
+    const product = products.find((p) => p.id === item.productId);
+    return product ? [{ ...product, quantity: item.quantity }] : [];
+  });
 
   const cartTotal = cartDetails.reduce(
     (sum, item) => sum + getPrice(item) * item.quantity,
     0
   );
+
+  function notify(text: string) {
+    setMessage(text);
+    setTimeout(() => setMessage(""), 1800);
+  }
 
   function navigate(target: string) {
     setPage(target);
@@ -518,8 +537,7 @@ export default function Home() {
       }
       return [...old, { productId, quantity: 1 }];
     });
-    setMessage("เพิ่มสินค้าลงตะกร้าแล้ว");
-    setTimeout(() => setMessage(""), 1800);
+    notify("เพิ่มสินค้าลงตะกร้าแล้ว");
   }
 
   function changeQuantity(productId: number, amount: number) {
@@ -542,77 +560,72 @@ export default function Home() {
     );
   }
 
-  function handleAuth() {
-    if (!formEmail || !formPassword) {
-      setMessage("กรุณากรอกอีเมลและรหัสผ่าน");
+  async function handleAuth() {
+    const username = formUsername.trim();
+
+    if (!username || !formPassword) {
+      setMessage("กรุณากรอก username และรหัสผ่าน");
       return;
     }
 
-    if (authMode === "register") {
-      if (!formName.trim()) {
-        setMessage("กรุณากรอกชื่อผู้ใช้");
+    if (authMode === "register" && formPassword.length < 6) {
+      setMessage("รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร");
+      return;
+    }
+
+    setAuthLoading(true);
+    setMessage("");
+
+    try {
+      const rpcName = authMode === "register" ? "register_user" : "login_user";
+
+      const { data, error } = await supabase.rpc(rpcName, {
+        p_username: username,
+        p_password: formPassword,
+      });
+
+      if (error) {
+        if (error.message.includes("USERNAME_TAKEN")) {
+          setMessage("username นี้ถูกใช้แล้ว");
+        } else {
+          setMessage("เกิดข้อผิดพลาด: " + error.message);
+        }
         return;
       }
 
-      if (users.some((user) => user.email === formEmail)) {
-        setMessage("อีเมลนี้มีบัญชีอยู่แล้ว");
+      const rows = (data ?? []) as DbUser[];
+
+      if (rows.length === 0) {
+        setMessage("username หรือรหัสผ่านไม่ถูกต้อง");
         return;
       }
 
-      const newUser: User = {
-        name: formName,
-        email: formEmail,
-        password: formPassword,
+      const user: User = {
+        id: rows[0].id,
+        username: rows[0].username,
         member: true,
       };
 
-      setUsers((old) => [...old, newUser]);
-      setCurrentUser(newUser);
-      setProfileName(newUser.name);
-      setMessage("สมัครสมาชิกสำเร็จ ยินดีต้อนรับสมาชิกใหม่!");
-      setPage("home");
-    } else {
-      const found = users.find(
-        (user) =>
-          user.email === formEmail && user.password === formPassword
+      setCurrentUser(user);
+      setFormUsername("");
+      setFormPassword("");
+      navigate("home");
+      notify(
+        authMode === "register"
+          ? "สมัครสมาชิกสำเร็จ ยินดีต้อนรับสมาชิกใหม่!"
+          : "เข้าสู่ระบบสำเร็จ"
       );
-
-      if (!found) {
-        setMessage("ไม่พบบัญชีหรือรหัสผ่านไม่ถูกต้อง");
-        return;
-      }
-
-      setCurrentUser(found);
-      setProfileName(found.name);
-      setMessage("เข้าสู่ระบบสำเร็จ");
-      setPage("home");
+    } catch {
+      setMessage("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้");
+    } finally {
+      setAuthLoading(false);
     }
-
-    setFormName("");
-    setFormEmail("");
-    setFormPassword("");
   }
 
   function logout() {
     setCurrentUser(null);
-    setProfileName("");
     navigate("home");
-    setMessage("ออกจากระบบแล้ว");
-    setTimeout(() => setMessage(""), 1800);
-  }
-
-  function saveProfile() {
-    if (!currentUser) return;
-
-    const updatedUser = { ...currentUser, name: profileName };
-    setCurrentUser(updatedUser);
-    setUsers((old) =>
-      old.map((user) =>
-        user.email === updatedUser.email ? updatedUser : user
-      )
-    );
-    setMessage("บันทึกข้อมูลเรียบร้อย");
-    setTimeout(() => setMessage(""), 1800);
+    notify("ออกจากระบบแล้ว");
   }
 
   function confirmOrder() {
@@ -623,16 +636,16 @@ export default function Home() {
     }
 
     if (!customerName.trim() || !phone.trim() || !address.trim()) {
-      setMessage("กรุณากรอกชื่อ เบอร์โทรศัพท์ และที่อยู่ให้ครบ");
+      notify("กรุณากรอกชื่อ เบอร์โทรศัพท์ และที่อยู่ให้ครบ");
       return;
     }
 
     if (cart.length === 0) {
-      setMessage("ยังไม่มีสินค้าในตะกร้า");
+      notify("ยังไม่มีสินค้าในตะกร้า");
       return;
     }
 
-    const order = {
+    const order: Order = {
       id: "PC" + Date.now().toString().slice(-8),
       date: new Date().toLocaleString("th-TH"),
       items: cartDetails,
@@ -649,7 +662,7 @@ export default function Home() {
     setPhone("");
     setAddress("");
     navigate("orders");
-    setMessage("สั่งซื้อสำเร็จ ขอบคุณที่ใช้บริการ");
+    notify("สั่งซื้อสำเร็จ ขอบคุณที่ใช้บริการ");
   }
 
   function chooseCategory(category: Category) {
@@ -677,11 +690,8 @@ export default function Home() {
         >
           {favorites.includes(product.id) ? "♥" : "♡"}
         </button>
-        <img
-          src={product.image}
-          alt={product.name}
-          className="product-image"
-        />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={product.image} alt={product.name} className="product-image" />
       </div>
 
       <div className="product-info">
@@ -690,28 +700,18 @@ export default function Home() {
 
         <div className="price-line">
           <strong>{money(getPrice(product))}</strong>
-          {isMember && (
-            <span className="old-price">{money(product.price)}</span>
-          )}
+          {isMember && <span className="old-price">{money(product.price)}</span>}
         </div>
 
         {!isMember && (
-          <p className="member-hint">
-            ราคาสมาชิก {money(product.memberPrice)}
-          </p>
+          <p className="member-hint">ราคาสมาชิก {money(product.memberPrice)}</p>
         )}
 
         <div className="product-actions">
-          <button
-            className="btn-outline"
-            onClick={() => openProduct(product)}
-          >
+          <button className="btn-outline" onClick={() => openProduct(product)}>
             รายละเอียด
           </button>
-          <button
-            className="btn-gold"
-            onClick={() => addToCart(product.id)}
-          >
+          <button className="btn-gold" onClick={() => addToCart(product.id)}>
             + ใส่ตะกร้า
           </button>
         </div>
@@ -727,7 +727,9 @@ export default function Home() {
           <div className="splash-content">
             <div className="brand-symbol">PC</div>
             <p className="splash-small">PREMIUM COMPUTER STORE</p>
-            <h1>PC <span>SHOP</span></h1>
+            <h1>
+              PC <span>SHOP</span>
+            </h1>
             <p className="splash-description">
               ยกระดับประสบการณ์การใช้งานคอมพิวเตอร์ของคุณ
             </p>
@@ -756,7 +758,9 @@ export default function Home() {
               </button>
               <button className="brand" onClick={() => navigate("home")}>
                 <span className="brand-mini">PC</span>
-                <span>PC <b>SHOP</b></span>
+                <span>
+                  PC <b>SHOP</b>
+                </span>
               </button>
             </div>
 
@@ -792,7 +796,7 @@ export default function Home() {
                 className="account-btn"
                 onClick={() => navigate(currentUser ? "profile" : "auth")}
               >
-                {currentUser ? currentUser.name : "เข้าสู่ระบบ"}
+                {currentUser ? currentUser.username : "เข้าสู่ระบบ"}
               </button>
             </div>
           </header>
@@ -803,12 +807,11 @@ export default function Home() {
                 <div className="drawer-head">
                   <div className="brand">
                     <span className="brand-mini">PC</span>
-                    <span>PC <b>SHOP</b></span>
+                    <span>
+                      PC <b>SHOP</b>
+                    </span>
                   </div>
-                  <button
-                    className="icon-btn"
-                    onClick={() => setMenuOpen(false)}
-                  >
+                  <button className="icon-btn" onClick={() => setMenuOpen(false)}>
                     ✕
                   </button>
                 </div>
@@ -816,7 +819,9 @@ export default function Home() {
                 <div className="drawer-user">
                   <div className="avatar">♙</div>
                   <div>
-                    <strong>{currentUser ? currentUser.name : "ยินดีต้อนรับ"}</strong>
+                    <strong>
+                      {currentUser ? currentUser.username : "ยินดีต้อนรับ"}
+                    </strong>
                     <p>{isMember ? "สมาชิก PC SHOP" : "ผู้ใช้งานทั่วไป"}</p>
                   </div>
                 </div>
@@ -835,10 +840,13 @@ export default function Home() {
                 <div className="drawer-categories">
                   <p>หมวดหมู่สินค้า</p>
                   {categories.slice(1).map((category) => (
-                    <button key={category} onClick={() => {
-                      chooseCategory(category);
-                      setMenuOpen(false);
-                    }}>
+                    <button
+                      key={category}
+                      onClick={() => {
+                        chooseCategory(category);
+                        setMenuOpen(false);
+                      }}
+                    >
                       {category} <span>→</span>
                     </button>
                   ))}
@@ -876,8 +884,9 @@ export default function Home() {
                     </button>
                   </div>
                   <div className="hero-art">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="https://images.unsplash.com/photo-1593640408182-31c70c8268f5?w=1000"
+                      src="https://images.unsplash.com/photo-*************-31c70c8268f5?w=1000"
                       alt="Gaming computer"
                     />
                     <div className="hero-art-label">
@@ -888,9 +897,27 @@ export default function Home() {
                 </section>
 
                 <section className="benefit-strip">
-                  <div><span>✦</span><p><b>สินค้าคุณภาพ</b><small>คัดสรรอุปกรณ์ที่ได้มาตรฐาน</small></p></div>
-                  <div><span>♢</span><p><b>ราคาสมาชิก</b><small>รับส่วนลดเมื่อสมัครสมาชิก</small></p></div>
-                  <div><span>✓</span><p><b>สั่งซื้อง่าย</b><small>เลือกสินค้าได้ในไม่กี่ขั้นตอน</small></p></div>
+                  <div>
+                    <span>✦</span>
+                    <p>
+                      <b>สินค้าคุณภาพ</b>
+                      <small>คัดสรรอุปกรณ์ที่ได้มาตรฐาน</small>
+                    </p>
+                  </div>
+                  <div>
+                    <span>♢</span>
+                    <p>
+                      <b>ราคาสมาชิก</b>
+                      <small>รับส่วนลดเมื่อสมัครสมาชิก</small>
+                    </p>
+                  </div>
+                  <div>
+                    <span>✓</span>
+                    <p>
+                      <b>สั่งซื้อง่าย</b>
+                      <small>เลือกสินค้าได้ในไม่กี่ขั้นตอน</small>
+                    </p>
+                  </div>
                 </section>
 
                 <section className="section-block">
@@ -934,22 +961,25 @@ export default function Home() {
                   </div>
                 </section>
 
-                <section className="member-banner">
-                  <div>
-                    <span className="eyebrow">PC SHOP MEMBER</span>
-                    <h2>พิเศษกว่า เมื่อเป็นสมาชิก</h2>
-                    <p>สมัครสมาชิกวันนี้ รับราคาพิเศษสำหรับสินค้าภายในร้าน</p>
-                  </div>
-                  <button
-                    className="btn-gold"
-                    onClick={() => {
-                      setAuthMode("register");
-                      navigate("auth");
-                    }}
-                  >
-                    สมัครสมาชิก →
-                  </button>
-                </section>
+                {!currentUser && (
+                  <section className="member-banner">
+                    <div>
+                      <span className="eyebrow">PC SHOP MEMBER</span>
+                      <h2>พิเศษกว่า เมื่อเป็นสมาชิก</h2>
+                      <p>สมัครสมาชิกวันนี้ รับราคาพิเศษสำหรับสินค้าภายในร้าน</p>
+                    </div>
+                    <button
+                      className="btn-gold"
+                      onClick={() => {
+                        setAuthMode("register");
+                        setMessage("");
+                        navigate("auth");
+                      }}
+                    >
+                      สมัครสมาชิก →
+                    </button>
+                  </section>
+                )}
               </>
             )}
 
@@ -964,7 +994,9 @@ export default function Home() {
                       className={`category-picker-btn ${categoryOpen ? "selected" : ""}`}
                       onClick={() => setCategoryOpen(!categoryOpen)}
                     >
-                      <span>หมวดหมู่: <b>{selectedCategory}</b></span>
+                      <span>
+                        หมวดหมู่: <b>{selectedCategory}</b>
+                      </span>
                       <span className="picker-arrow">{categoryOpen ? "⌃" : "⌄"}</span>
                     </button>
 
@@ -995,23 +1027,22 @@ export default function Home() {
                   </select>
                 </div>
 
-                <p className="result-count">
-                  พบสินค้า {filteredProducts.length} รายการ
-                </p>
+                <p className="result-count">พบสินค้า {filteredProducts.length} รายการ</p>
 
-                <div className="product-grid">
-                  {filteredProducts.map(productCard)}
-                </div>
+                <div className="product-grid">{filteredProducts.map(productCard)}</div>
 
                 {filteredProducts.length === 0 && (
                   <div className="empty-state">
                     <span>⌕</span>
                     <h3>ไม่พบสินค้าที่ค้นหา</h3>
                     <p>ลองค้นหาด้วยคำอื่น หรือเลือกหมวดหมู่ใหม่</p>
-                    <button className="btn-gold" onClick={() => {
-                      setSearch("");
-                      setSelectedCategory("ทั้งหมด");
-                    }}>
+                    <button
+                      className="btn-gold"
+                      onClick={() => {
+                        setSearch("");
+                        setSelectedCategory("ทั้งหมด");
+                      }}
+                    >
                       แสดงสินค้าทั้งหมด
                     </button>
                   </div>
@@ -1025,6 +1056,7 @@ export default function Home() {
                   ← กลับไปหน้าสินค้า
                 </button>
                 <div className="detail-image">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={selectedProduct.image} alt={selectedProduct.name} />
                 </div>
                 <div className="detail-info">
@@ -1041,14 +1073,24 @@ export default function Home() {
                   )}
                   <h3>รายละเอียดสินค้า</h3>
                   <ul className="spec-list">
-                    {selectedProduct.specs.map((spec) => <li key={spec}>{spec}</li>)}
+                    {selectedProduct.specs.map((spec) => (
+                      <li key={spec}>{spec}</li>
+                    ))}
                   </ul>
                   <div className="detail-buttons">
-                    <button className="btn-gold" onClick={() => addToCart(selectedProduct.id)}>
+                    <button
+                      className="btn-gold"
+                      onClick={() => addToCart(selectedProduct.id)}
+                    >
                       เพิ่มลงตะกร้า
                     </button>
-                    <button className="btn-outline" onClick={() => toggleFavorite(selectedProduct.id)}>
-                      {favorites.includes(selectedProduct.id) ? "♥ บันทึกแล้ว" : "♡ เพิ่มรายการโปรด"}
+                    <button
+                      className="btn-outline"
+                      onClick={() => toggleFavorite(selectedProduct.id)}
+                    >
+                      {favorites.includes(selectedProduct.id)
+                        ? "♥ บันทึกแล้ว"
+                        : "♡ เพิ่มรายการโปรด"}
                     </button>
                   </div>
                 </div>
@@ -1072,6 +1114,7 @@ export default function Home() {
                     <div className="cart-list">
                       {cartDetails.map((item) => (
                         <div className="cart-item" key={item.id}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={item.image} alt={item.name} />
                           <div className="cart-item-info">
                             <span>{item.category}</span>
@@ -1083,7 +1126,10 @@ export default function Home() {
                               <button onClick={() => changeQuantity(item.id, 1)}>+</button>
                             </div>
                           </div>
-                          <button className="remove-btn" onClick={() => changeQuantity(item.id, -item.quantity)}>
+                          <button
+                            className="remove-btn"
+                            onClick={() => changeQuantity(item.id, -item.quantity)}
+                          >
                             ลบ
                           </button>
                         </div>
@@ -1091,9 +1137,18 @@ export default function Home() {
                     </div>
                     <div className="cart-summary">
                       <h3>สรุปคำสั่งซื้อ</h3>
-                      <div><span>จำนวนสินค้า</span><b>{cartCount} ชิ้น</b></div>
-                      <div className="summary-total"><span>ยอดรวม</span><strong>{money(cartTotal)}</strong></div>
-                      <button className="btn-gold full-btn" onClick={() => navigate("checkout")}>
+                      <div>
+                        <span>จำนวนสินค้า</span>
+                        <b>{cartCount} ชิ้น</b>
+                      </div>
+                      <div className="summary-total">
+                        <span>ยอดรวม</span>
+                        <strong>{money(cartTotal)}</strong>
+                      </div>
+                      <button
+                        className="btn-gold full-btn"
+                        onClick={() => navigate("checkout")}
+                      >
                         ดำเนินการชำระเงิน
                       </button>
                     </div>
@@ -1114,7 +1169,9 @@ export default function Home() {
                     <span>♡</span>
                     <h3>ยังไม่มีรายการโปรด</h3>
                     <p>กดสัญลักษณ์หัวใจบนสินค้าเพื่อบันทึกไว้</p>
-                    <button className="btn-gold" onClick={() => navigate("products")}>เลือกชมสินค้า</button>
+                    <button className="btn-gold" onClick={() => navigate("products")}>
+                      เลือกชมสินค้า
+                    </button>
                   </div>
                 )}
               </section>
@@ -1128,35 +1185,70 @@ export default function Home() {
                   <p>เข้าสู่ระบบเพื่อจัดการบัญชีและรับสิทธิพิเศษ</p>
 
                   <div className="auth-tabs">
-                    <button className={authMode === "login" ? "active" : ""} onClick={() => {
-                      setAuthMode("login");
-                      setMessage("");
-                    }}>เข้าสู่ระบบ</button>
-                    <button className={authMode === "register" ? "active" : ""} onClick={() => {
-                      setAuthMode("register");
-                      setMessage("");
-                    }}>สมัครสมาชิก</button>
+                    <button
+                      className={authMode === "login" ? "active" : ""}
+                      onClick={() => {
+                        setAuthMode("login");
+                        setMessage("");
+                      }}
+                    >
+                      เข้าสู่ระบบ
+                    </button>
+                    <button
+                      className={authMode === "register" ? "active" : ""}
+                      onClick={() => {
+                        setAuthMode("register");
+                        setMessage("");
+                      }}
+                    >
+                      สมัครสมาชิก
+                    </button>
                   </div>
 
-                  {authMode === "register" && (
-                    <label>ชื่อผู้ใช้งาน
-                      <input value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="กรอกชื่อของคุณ" />
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleAuth();
+                    }}
+                  >
+                    <label>
+                      Username
+                      <input
+                        value={formUsername}
+                        onChange={(e) => setFormUsername(e.target.value)}
+                        placeholder="กรอก username"
+                        autoComplete="username"
+                      />
                     </label>
-                  )}
-                  <label>อีเมล
-                    <input type="email" value={formEmail} onChange={(e) => setFormEmail(e.target.value)} placeholder="example@email.com" />
-                  </label>
-                  <label>รหัสผ่าน
-                    <input type="password" value={formPassword} onChange={(e) => setFormPassword(e.target.value)} placeholder="กรอกรหัสผ่าน" />
-                  </label>
+                    <label>
+                      รหัสผ่าน
+                      <input
+                        type="password"
+                        value={formPassword}
+                        onChange={(e) => setFormPassword(e.target.value)}
+                        placeholder="กรอกรหัสผ่าน"
+                        autoComplete={
+                          authMode === "login" ? "current-password" : "new-password"
+                        }
+                      />
+                    </label>
 
-                  {message && <p className="form-message">{message}</p>}
-                  <button className="btn-gold full-btn" onClick={handleAuth}>
-                    {authMode === "login" ? "เข้าสู่ระบบ" : "สมัครสมาชิก"}
-                  </button>
-                  <p className="demo-note">
-                    * ระบบตัวอย่างสำหรับทดลองใช้งาน ข้อมูลบัญชีเก็บไว้ในเบราว์เซอร์นี้
-                  </p>
+                    {message && <p className="form-message">{message}</p>}
+
+                    <button
+                      type="submit"
+                      className="btn-gold full-btn"
+                      disabled={authLoading}
+                    >
+                      {authLoading
+                        ? "กำลังดำเนินการ..."
+                        : authMode === "login"
+                        ? "เข้าสู่ระบบ"
+                        : "สมัครสมาชิก"}
+                    </button>
+                  </form>
+
+                  <p className="demo-note">* ข้อมูลบัญชีเก็บในตาราง tbluser บน Supabase</p>
                 </div>
               </section>
             )}
@@ -1168,23 +1260,30 @@ export default function Home() {
                 {!currentUser ? (
                   <div className="empty-state">
                     <h3>กรุณาเข้าสู่ระบบ</h3>
-                    <button className="btn-gold" onClick={() => navigate("auth")}>เข้าสู่ระบบ</button>
+                    <button className="btn-gold" onClick={() => navigate("auth")}>
+                      เข้าสู่ระบบ
+                    </button>
                   </div>
                 ) : (
                   <div className="profile-card">
                     <div className="profile-avatar">♙</div>
                     <h3>ข้อมูลส่วนตัว</h3>
-                    <label>ชื่อผู้ใช้งาน
-                      <input value={profileName} onChange={(e) => setProfileName(e.target.value)} />
+                    <label>
+                      Username
+                      <input value={currentUser.username} disabled />
                     </label>
-                    <label>อีเมล
-                      <input value={currentUser.email} disabled />
+                    <label>
+                      รหัสสมาชิก
+                      <input value={`#${currentUser.id}`} disabled />
                     </label>
                     <div className="account-tier">
-                      {isMember ? "✦ สมาชิก PC SHOP — ได้รับราคาพิเศษ" : "ผู้ใช้งานทั่วไป"}
+                      {isMember
+                        ? "✦ สมาชิก PC SHOP — ได้รับราคาพิเศษ"
+                        : "ผู้ใช้งานทั่วไป"}
                     </div>
-                    <button className="btn-gold full-btn" onClick={saveProfile}>บันทึกข้อมูล</button>
-                    <button className="logout-btn" onClick={logout}>ออกจากระบบ</button>
+                    <button className="logout-btn" onClick={logout}>
+                      ออกจากระบบ
+                    </button>
                   </div>
                 )}
               </section>
@@ -1197,30 +1296,60 @@ export default function Home() {
                 {!currentUser ? (
                   <div className="empty-state">
                     <h3>กรุณาเข้าสู่ระบบก่อนสั่งซื้อ</h3>
-                    <button className="btn-gold" onClick={() => navigate("auth")}>เข้าสู่ระบบ</button>
+                    <button className="btn-gold" onClick={() => navigate("auth")}>
+                      เข้าสู่ระบบ
+                    </button>
                   </div>
                 ) : (
                   <div className="checkout-layout">
                     <div className="checkout-form">
                       <h3>ข้อมูลผู้รับสินค้า</h3>
-                      <label>ชื่อผู้รับ
-                        <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="ชื่อ-นามสกุล" />
+                      <label>
+                        ชื่อผู้รับ
+                        <input
+                          value={customerName}
+                          onChange={(e) => setCustomerName(e.target.value)}
+                          placeholder="ชื่อ-นามสกุล"
+                        />
                       </label>
-                      <label>เบอร์โทรศัพท์
-                        <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08X-XXX-XXXX" />
+                      <label>
+                        เบอร์โทรศัพท์
+                        <input
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="08X-XXX-XXXX"
+                        />
                       </label>
-                      <label>ที่อยู่จัดส่ง
-                        <textarea value={address} onChange={(e) => setAddress(e.target.value)} placeholder="บ้านเลขที่ ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์" rows={4} />
+                      <label>
+                        ที่อยู่จัดส่ง
+                        <textarea
+                          value={address}
+                          onChange={(e) => setAddress(e.target.value)}
+                          placeholder="บ้านเลขที่ ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์"
+                          rows={4}
+                        />
                       </label>
                     </div>
                     <div className="cart-summary">
                       <h3>ยอดชำระ</h3>
                       {cartDetails.map((item) => (
-                        <div key={item.id}><span>{item.name} × {item.quantity}</span><b>{money(getPrice(item) * item.quantity)}</b></div>
+                        <div key={item.id}>
+                          <span>
+                            {item.name} × {item.quantity}
+                          </span>
+                          <b>{money(getPrice(item) * item.quantity)}</b>
+                        </div>
                       ))}
-                      <div className="summary-total"><span>ยอดรวมทั้งสิ้น</span><strong>{money(cartTotal)}</strong></div>
-                      <p className="demo-note">* เป็นการจำลองการสั่งซื้อ ไม่มีการตัดเงินจริง</p>
-                      <button className="btn-gold full-btn" onClick={confirmOrder}>ยืนยันคำสั่งซื้อ</button>
+                      <div className="summary-total">
+                        <span>ยอดรวมทั้งสิ้น</span>
+                        <strong>{money(cartTotal)}</strong>
+                      </div>
+                      <p className="demo-note">
+                        * เป็นการจำลองการสั่งซื้อ ไม่มีการตัดเงินจริง
+                      </p>
+                      <button className="btn-gold full-btn" onClick={confirmOrder}>
+                        ยืนยันคำสั่งซื้อ
+                      </button>
                     </div>
                   </div>
                 )}
@@ -1234,26 +1363,35 @@ export default function Home() {
                 {!currentUser ? (
                   <div className="empty-state">
                     <h3>กรุณาเข้าสู่ระบบเพื่อดูคำสั่งซื้อ</h3>
-                    <button className="btn-gold" onClick={() => navigate("auth")}>เข้าสู่ระบบ</button>
+                    <button className="btn-gold" onClick={() => navigate("auth")}>
+                      เข้าสู่ระบบ
+                    </button>
                   </div>
                 ) : orders.length === 0 ? (
                   <div className="empty-state">
                     <span>▤</span>
                     <h3>ยังไม่มีประวัติคำสั่งซื้อ</h3>
-                    <button className="btn-gold" onClick={() => navigate("products")}>เลือกซื้อสินค้า</button>
+                    <button className="btn-gold" onClick={() => navigate("products")}>
+                      เลือกซื้อสินค้า
+                    </button>
                   </div>
                 ) : (
                   <div className="orders-list">
                     {orders.map((order) => (
                       <div className="order-card" key={order.id}>
                         <div className="order-head">
-                          <div><span>หมายเลขคำสั่งซื้อ</span><strong>{order.id}</strong></div>
+                          <div>
+                            <span>หมายเลขคำสั่งซื้อ</span>
+                            <strong>{order.id}</strong>
+                          </div>
                           <span className="order-status">{order.status}</span>
                         </div>
                         <p>{order.date}</p>
-                        {order.items.map((item: any) => (
+                        {order.items.map((item) => (
                           <div className="order-product" key={item.id}>
-                            <span>{item.name} × {item.quantity}</span>
+                            <span>
+                              {item.name} × {item.quantity}
+                            </span>
                             <b>{money(getPrice(item) * item.quantity)}</b>
                           </div>
                         ))}
@@ -1267,7 +1405,9 @@ export default function Home() {
           </div>
 
           <footer className="footer">
-            <div className="footer-brand">PC <b>SHOP</b></div>
+            <div className="footer-brand">
+              PC <b>SHOP</b>
+            </div>
             <p>PREMIUM COMPUTER & TECHNOLOGY STORE</p>
             <small>© 2026 PC SHOP. Prototype Website.</small>
           </footer>
